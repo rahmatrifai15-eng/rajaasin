@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAJAASIN ERP & Finance - PT Takabonerate Samudra Indonesia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navy: {
+                            DEFAULT: '#142B3B',
+                            dark: '#0E1E2A',
+                            light: '#1D3C52'
+                        },
+                        gold: {
+                            DEFAULT: '#B78B45',
+                            dark: '#9A7336',
+                            light: '#CFA663',
+                            pale: '#F9F3E8'
+                        },
+                        charcoal: '#292929',
+                        ivory: '#F5F0E5'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Supabase JS & SheetJS (Excel Export) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #F5F0E5; color: #292929; }
+        .nav-btn-active { background-color: #B78B45; color: #142B3B; font-weight: 800; box-shadow: 0 2px 6px rgba(183, 139, 69, 0.35); }
+    </style>
+</head>
+<body class="text-[#292929] antialiased">
+
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center bg-[#142B3B] px-4">
+        <div class="bg-[#F5F0E5] border-2 border-[#B78B45]/40 w-full max-w-md p-8 rounded-2xl shadow-2xl">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#142B3B] text-[#B78B45] border border-[#B78B45]/40 text-2xl mb-3 shadow-md">
+                    <i class="fa-solid fa-fish-fins"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold text-[#142B3B] tracking-tight">RAJAASIN SYSTEM</h1>
+                <p class="text-xs text-slate-500 mt-1">PT Takabonerate Samudra Indonesia</p>
+            </div>
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Username</label>
+                    <input type="text" id="loginUser" required placeholder="Masukkan username (rahmat / fahmi / sukardi)" class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#B78B45] focus:border-[#B78B45] outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Password</label>
+                    <input type="password" id="loginPass" required placeholder="••••••••" class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#B78B45] focus:border-[#B78B45] outline-none">
+                </div>
+                <p id="loginError" class="text-xs text-rose-600 font-semibold hidden">Username atau password salah!</p>
+                <button type="submit" class="w-full bg-[#142B3B] hover:bg-[#1D3C52] text-[#F5F0E5] border border-[#B78B45]/50 font-bold py-3 rounded-xl text-sm transition shadow-md">
+                    Masuk ke Sistem
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APP ==================== -->
+    <div id="mainApp" class="hidden min-h-screen flex flex-col">
+        <!-- Top Header -->
+        <header class="bg-[#142B3B] text-[#F5F0E5] sticky top-0 z-40 shadow-md border-b border-[#B78B45]/30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="bg-[#B78B45] text-[#142B3B] p-2 rounded-lg font-extrabold shadow-sm">
+                        <i class="fa-solid fa-fish-fins"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-lg tracking-wider text-[#B78B45]">RAJAASIN</span>
+                            <span id="dbStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-semibold">Connecting...</span>
+                        </div>
+                        <span class="hidden md:block text-[11px] text-[#F5F0E5]/70">PT Takabonerate Samudra Indonesia</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="activeUserBadge" class="hidden sm:inline-block text-xs bg-[#0E1E2A] text-[#B78B45] border border-[#B78B45]/30 px-3 py-1.5 rounded-lg font-semibold"></span>
+                    <button onclick="exportAllToExcel()" class="bg-[#B78B45] hover:bg-[#9A7336] text-[#142B3B] text-xs font-extrabold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow">
+                        <i class="fa-solid fa-file-excel"></i> <span>Export Excel (.xlsx)</span>
+                    </button>
+                    <button onclick="logout()" class="bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs font-semibold px-3 py-2 rounded-lg transition" title="Keluar">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Menu -->
+            <div class="bg-[#0E1E2A] border-t border-[#B78B45]/25 overflow-x-auto">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex space-x-1 py-2">
+                    <button onclick="switchPage('dashboard')" id="btn-dashboard" class="nav-btn-active px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-chart-pie"></i> Ringkasan & Stok
+                    </button>
+                    <button onclick="switchPage('kasir')" id="btn-kasir" class="text-[#F5F0E5]/80 hover:bg-[#142B3B] hover:text-[#B78B45] px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-cash-register"></i> Penjualan & Nota
+                    </button>
+                    <button onclick="switchPage('produksi')" id="btn-produksi" class="text-[#F5F0E5]/80 hover:bg-[#142B3B] hover:text-[#B78B45] px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-boxes-packing"></i> Klasifikasi / Repack
+                    </button>
+                    <button onclick="switchPage('bahan')" id="btn-bahan" class="text-[#F5F0E5]/80 hover:bg-[#142B3B] hover:text-[#B78B45] px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-scale-balanced"></i> Bahan Baku & Vakum
+                    </button>
+                    <button onclick="switchPage('aset')" id="btn-aset" class="text-[#F5F0E5]/80 hover:bg-[#142B3B] hover:text-[#B78B45] px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-building-shield"></i> Aset Tetap (CAPEX)
+                    </button>
+                    <button onclick="switchPage('operasional')" id="btn-operasional" class="text-[#F5F0E5]/80 hover:bg-[#142B3B] hover:text-[#B78B45] px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-wallet"></i> Modal & Biaya Ops
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Content Body -->
+        <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+            
+            <!-- Loading Banner -->
+            <div id="loadingBar" class="hidden mb-4 bg-[#F9F3E8] border border-[#B78B45]/40 text-[#142B3B] px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
+                <i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan data dengan Supabase...
+            </div>
+
+            <!-- ==================== 1. DASHBOARD & STOK REAL-TIME ==================== -->
+            <section id="page-dashboard" class="space-y-6">
+                <!-- Filter Periode Laporan -->
+                <div class="bg-white px-5 py-3.5 rounded-xl border border-[#292929]/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 text-xs font-extrabold text-[#142B3B] uppercase tracking-wide">
+                        <i class="fa-regular fa-calendar-check text-[#B78B45] text-sm"></i>
+                        <span>PERIODE LAPORAN LABA RUGI & ARUS KAS:</span>
+                    </div>
+                    <select id="periodFilter" onchange="renderAllUI()" class="px-3.5 py-2 text-xs font-bold text-slate-800 border-2 border-[#142B3B] rounded-lg bg-[#F5F0E5]/50 text-[#142B3B] outline-none focus:border-[#B78B45]">
+                        <option value="ALL">Semua Waktu (Akumulasi Riil)</option>
+                        <option value="THIS_MONTH">Bulan Ini</option>
+                    </select>
+                </div>
+
+                <!-- 5 KPI Cards Utama (Tanpa Kartu Arus Dana per PIC) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div class="bg-white p-5 rounded-xl border border-[#292929]/10 shadow-sm">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase">OMZET PENJUALAN</p>
+                        <h3 id="kpiOmzet" class="text-xl font-extrabold text-[#142B3B] mt-1">Rp 0</h3>
+                        <p id="kpiTrxCount" class="text-[11px] text-slate-400 mt-1">0 transaksi</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-[#292929]/10 shadow-sm">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase">LABA KOTOR</p>
+                        <h3 id="kpiGrossProfit" class="text-xl font-extrabold text-[#292929] mt-1">Rp 0</h3>
+                        <p class="text-[11px] text-slate-400 mt-1">Penjualan - HPP Terjual</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-[#292929]/10 shadow-sm">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase">BIAYA OPS & SAMPEL</p>
+                        <h3 id="kpiBiayaOps" class="text-xl font-extrabold text-[#9A7336] mt-1">Rp 0</h3>
+                        <p class="text-[11px] text-slate-400 mt-1">Harian, Bulanan & Legalitas</p>
+                    </div>
+                    <div class="bg-[#142B3B] text-[#F5F0E5] p-5 rounded-xl shadow-md border border-[#B78B45]/40">
+                        <p class="text-[11px] font-bold text-[#B78B45] uppercase">LABA BERSIH RIIL</p>
+                        <h3 id="kpiNetProfit" class="text-xl font-extrabold text-[#F5F0E5] mt-1">Rp 0</h3>
+                        <p class="text-[11px] text-slate-400 mt-1">Laba Kotor - Biaya Ops</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border-2 border-[#B78B45] shadow-sm">
+                        <p class="text-[11px] font-bold text-[#B78B45] uppercase">SALDO KAS RIIL (TOTAL)</p>
+                        <h3 id="kpiKas" class="text-xl font-extrabold text-[#142B3B] mt-1">Rp 0</h3>
+                        <p class="text-[11px] text-slate-400 mt-1">Uang masuk - Uang keluar</p>
+                    </div>
+                </div>
+
+                <!-- Real-Time Stock Tables -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Stok Curah Kg -->
+                    <div class="bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="font-bold text-base text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-fish text-[#B78B45]"></i> Stok Bahan Baku Curah (Fisik Real)
+                            </h2>
+                            <span id="totalRawKgBadge" class="text-xs font-bold bg-sky-50 text-[#142B3B] px-2.5 py-1 rounded-lg">0 Kg</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-[#F5F0E5]/70 text-xs uppercase text-[#292929]/60 border-b border-[#292929]/10">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Jenis Ikan</th>
+                                        <th class="py-2.5 px-3 text-right">Stok Tersedia</th>
+                                        <th class="py-2.5 px-3 text-right">Modal / Kg</th>
+                                        <th class="py-2.5 px-3 text-right">Nilai Stok</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashRawStock" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Stok Kemasan Siap Jual & Aset -->
+                    <div class="space-y-6">
+                        <div class="bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm">
+                            <h2 class="font-bold text-base text-slate-800 mb-4 flex items-center gap-2">
+                                <i class="fa-solid fa-box-open text-emerald-600"></i> Stok Kemasan Vakum Siap Jual
+                            </h2>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-sm">
+                                    <thead class="bg-[#F5F0E5]/70 text-xs uppercase text-[#292929]/60 border-b border-[#292929]/10">
+                                        <tr>
+                                            <th class="py-2.5 px-3">Produk / Varian</th>
+                                            <th class="py-2.5 px-3 text-center">Stok</th>
+                                            <th class="py-2.5 px-3 text-right">HPP</th>
+                                            <th class="py-2.5 px-3 text-right">Harga Jual</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dashPackStock" class="divide-y divide-slate-100"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-5 rounded-xl border border-[#292929]/10 shadow-sm flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-bold text-slate-400 uppercase">Total Aset Tetap (CAPEX)</p>
+                                <p class="text-xs text-slate-500 mt-0.5">Inventaris peralatan usaha (Showcase dll.)</p>
+                            </div>
+                            <div id="kpiAset" class="text-lg font-extrabold text-slate-800">Rp 0</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 2. KASIR PENJUALAN & NOTA OTOMATIS ==================== -->
+            <section id="page-kasir" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Pilih Produk & Data Customer -->
+                    <div class="lg:col-span-2 bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm space-y-5">
+                        <h2 class="font-bold text-base text-slate-800 border-b pb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-cart-plus text-[#B78B45]"></i> Buat Transaksi Penjualan Baru
+                        </h2>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-[#292929]/10">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Nama Customer / Toko *</label>
+                                <input type="text" id="custName" required placeholder="Cth: Ibu Rina / Cabang Jeneponto" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">No. HP / WhatsApp</label>
+                                <input type="tel" id="custPhone" placeholder="Cth: 6281234567890" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                            <div class="sm:col-span-6">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Varian Produk Siap Jual</label>
+                                <select id="saleProductSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah (Pcs)</label>
+                                <input type="number" id="saleQty" value="1" min="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <button type="button" onclick="addToCart()" class="w-full bg-[#292929] hover:bg-[#142B3B] text-white font-bold py-2 px-3 rounded-lg text-sm transition">
+                                    + Tambah Item
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto border rounded-xl">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-[#F5F0E5]/70 text-xs uppercase text-[#292929]/70 border-b border-[#292929]/10">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Item Ikan & Berat</th>
+                                        <th class="py-2.5 px-3 text-center">Qty</th>
+                                        <th class="py-2.5 px-3 text-right">Harga Satuan</th>
+                                        <th class="py-2.5 px-3 text-right">Subtotal</th>
+                                        <th class="py-2.5 px-2 text-center"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cartBody" class="divide-y divide-slate-100">
+                                    <tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Belum ada item dipilih.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="flex justify-between items-center pt-2">
+                            <div>
+                                <span class="text-xs text-slate-500">Total Tagihan:</span>
+                                <div id="cartTotalDisplay" class="text-2xl font-extrabold text-emerald-600">Rp 0</div>
+                            </div>
+                            <button type="button" onclick="submitSale()" class="bg-[#B78B45] hover:bg-[#9A7336] text-[#142B3B] font-extrabold px-6 py-3 rounded-xl text-sm shadow-md transition">
+                                <i class="fa-solid fa-check-circle mr-1"></i> Proses & Buat Nota
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Preview Nota Otomatis -->
+                    <div class="bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                                <h3 class="font-bold text-sm text-slate-800">Nota Digital Otomatis</h3>
+                                <span class="text-[11px] bg-sky-100 text-[#142B3B] px-2 py-0.5 rounded font-bold">Siap Kirim WA</span>
+                            </div>
+                            <div id="receiptBox" class="bg-[#F5F0E5]/60 p-4 rounded-xl border border-dashed border-[#B78B45] font-mono text-xs text-slate-700 whitespace-pre-line leading-relaxed">
+                                Silakan selesaikan transaksi di samping untuk menerbitkan nota otomatis RAJAASIN.
+                            </div>
+                        </div>
+                        <div id="receiptActions" class="hidden mt-4 grid grid-cols-2 gap-2">
+                            <button onclick="copyReceipt()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 rounded-lg text-xs transition">
+                                <i class="fa-regular fa-copy mr-1"></i> Salin Nota
+                            </button>
+                            <button onclick="shareWhatsApp()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs transition">
+                                <i class="fa-brands fa-whatsapp mr-1"></i> Kirim WA
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Riwayat Penjualan & Prospek -->
+                <div class="bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm">
+                    <h3 class="font-bold text-base text-slate-800 mb-4">Riwayat Penjualan & Database Prospek Customer</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-[#F5F0E5]/70 text-xs uppercase text-[#292929]/60 border-b border-[#292929]/10">
+                                <tr>
+                                    <th class="py-2.5 px-3">No. Nota & Tanggal</th>
+                                    <th class="py-2.5 px-3">Customer & No. HP</th>
+                                    <th class="py-2.5 px-3">Detail Pembelian</th>
+                                    <th class="py-2.5 px-3 text-right">Total</th>
+                                    <th class="py-2.5 px-3 text-right">Profit</th>
+                                    <th class="py-2.5 px-2 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="salesHistoryBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 3. KLASIFIKASI / REPACKAGING FLEKSIBEL ==================== -->
+            <section id="page-produksi" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm space-y-4">
+                        <h2 class="font-bold text-base text-slate-800 border-b pb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-boxes-packing text-[#B78B45]"></i> Klasifikasi Barang & Hitung Modal Otomatis
+                        </h2>
+                        <form id="repackForm" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Jenis Ikan Curah</label>
+                                <select id="repFishType" onchange="calcRepackPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Berat per Bungkus (Gram)</label>
+                                    <input type="number" id="repWeight" value="250" min="1" oninput="calcRepackPreview()" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" placeholder="250 / 500 / 1000">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Hasil Kemasan (Pcs)</label>
+                                    <input type="number" id="repQty" value="10" min="1" oninput="calcRepackPreview()" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Komponen Plastik Vakum / Kemasan</label>
+                                <select id="repPackSelect" onchange="calcRepackPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"></select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Biaya Stiker / Tambahan / Pcs</label>
+                                    <input type="number" id="repExtraCost" value="500" min="0" oninput="calcRepackPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Set Harga Jual / Pcs (Rp)</label>
+                                    <input type="number" id="repSellPrice" required oninput="calcRepackPreview()" placeholder="Cth: 35000" class="w-full px-3 py-2 text-sm border border-[#B78B45] rounded-lg font-bold text-[#142B3B]">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full bg-[#142B3B] hover:bg-[#1D3C52] text-white font-bold py-3 rounded-xl text-sm shadow transition">
+                                Simpan Hasil Klasifikasi & Update Stok
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="bg-[#142B3B] text-[#F5F0E5] border border-[#B78B45]/30 p-6 rounded-xl shadow-sm flex flex-col justify-between">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-[#B78B45]">Kalkulator Real-Time</span>
+                            <h3 class="text-xl font-extrabold mt-1">Simulasi Modal & Profit per Pcs</h3>
+                            <div class="mt-6 space-y-3 border-t border-slate-800 pt-4 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Total Bahan Curah Terpakai:</span>
+                                    <span id="prevTotalKg" class="font-bold text-white">0 Kg</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Modal Ikan sesuai Gramasi:</span>
+                                    <span id="prevFishCost" class="font-semibold">Rp 0</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Biaya Vakum + Stiker / Pcs:</span>
+                                    <span id="prevPackCost" class="font-semibold">Rp 0</span>
+                                </div>
+                                <div class="flex justify-between text-base font-bold text-[#B78B45] border-t border-slate-800 pt-3">
+                                    <span>TOTAL MODAL (HPP) / PCS:</span>
+                                    <span id="prevTotalHpp">Rp 0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 bg-[#0E1E2A] p-4 rounded-xl border border-[#B78B45]/30">
+                            <span class="text-xs text-slate-400">Estimasi Profit Bersih per Pcs:</span>
+                            <div id="prevProfitPcs" class="text-3xl font-extrabold text-emerald-400 mt-1">Rp 0</div>
+                            <p id="prevMarginPct" class="text-xs text-slate-400 mt-1">Margin: 0%</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 4. INPUT BAHAN BAKU IKAN & PLASTIK VAKUM ==================== -->
+            <section id="page-bahan" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm">
+                        <h2 class="font-bold text-base text-slate-800 border-b pb-3 mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-fish text-[#B78B45]"></i> Input Belanja Ikan Curah (Selayar / Rajuni)
+                        </h2>
+                        <form id="rawFishForm" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Jenis Ikan Asin</label>
+                                <input type="text" id="rawType" required list="fishSuggestions" placeholder="Cth: Ikan Sunu" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                <datalist id="fishSuggestions">
+                                    <option value="Ikan Sunu">
+                                    <option value="Kakap Merah">
+                                    <option value="Katamba">
+                                    <option value="Sinrilik">
+                                    <option value="Kakap Putih">
+                                </datalist>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Berat Masuk (Kg)</label>
+                                    <input type="number" step="0.01" id="rawKg" required placeholder="15" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Harga Beli / Kg (Rp)</label>
+                                    <input type="number" id="rawPriceKg" required placeholder="65000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full bg-[#142B3B] hover:bg-[#1D3C52] text-white font-bold py-2.5 rounded-xl text-sm">
+                                Simpan / Tambah Stok Ikan Curah
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm">
+                        <h2 class="font-bold text-base text-slate-800 border-b pb-3 mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-bag-shopping text-emerald-600"></i> Input Plastik Vakum (Otomatis Hitung / Pcs)
+                        </h2>
+                        <form id="packForm" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Nama / Ukuran Kemasan</label>
+                                <input type="text" id="packName" required placeholder="Cth: Plastik Vakum Emboss 20x30" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Total Harga Beli (Rp)</label>
+                                    <input type="number" id="packTotalCost" value="35000" oninput="previewPackUnit()" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Isi Total (Lembar / Pcs)</label>
+                                    <input type="number" id="packTotalPcs" value="100" oninput="previewPackUnit()" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                </div>
+                            </div>
+                            <div class="bg-[#F5F0E5] border border-[#B78B45]/50 p-3 rounded-lg flex justify-between items-center">
+                                <span class="text-xs font-semibold text-[#142B3B]">Biaya Kemasan per Pcs (Otomatis):</span>
+                                <span id="packUnitPreview" class="text-base font-extrabold text-[#9A7336]">Rp 350 / pcs</span>
+                            </div>
+                            <button type="submit" class="w-full bg-[#B78B45] hover:bg-[#9A7336] text-[#142B3B] font-extrabold py-2.5 rounded-xl text-sm">
+                                Simpan Master Kemasan
+                            </button>
+                        </form>
+
+                        <div class="mt-6">
+                            <h4 class="text-xs font-bold uppercase text-slate-400 mb-2">Daftar Biaya Kemasan Tersimpan</h4>
+                            <div id="packListContainer" class="space-y-2 text-xs"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 5. ASET TETAP (CAPEX) ==================== -->
+            <section id="page-aset" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm h-fit">
+                        <h2 class="font-bold text-base text-slate-800 border-b pb-3 mb-4">Input Modal Aset Tetap</h2>
+                        <form id="assetForm" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Nama Aset / Mesin</label>
+                                <input type="text" id="assetName" required placeholder="Cth: Showcase Display / Vacuum Sealer" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Jumlah Unit</label>
+                                    <input type="number" id="assetQty" value="1" min="1" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Harga Satuan (Rp)</label>
+                                    <input type="number" id="assetPrice" required placeholder="4270000" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Perolehan</label>
+                                <input type="date" id="assetDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <button type="submit" class="w-full bg-[#142B3B] hover:bg-[#1D3C52] text-white font-bold py-2.5 rounded-xl text-sm">
+                                Simpan Aset Tetap
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="lg:col-span-2 bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm">
+                        <h2 class="font-bold text-base text-slate-800 mb-4">Daftar Inventaris Aset Tetap PT Takabonerate Samudra Indonesia</h2>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-[#F5F0E5]/70 text-xs uppercase text-[#292929]/60 border-b border-[#292929]/10">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Tanggal</th>
+                                        <th class="py-2.5 px-3">Nama Aset</th>
+                                        <th class="py-2.5 px-3 text-center">Qty</th>
+                                        <th class="py-2.5 px-3 text-right">Harga Satuan</th>
+                                        <th class="py-2.5 px-3 text-right">Total Nilai</th>
+                                        <th class="py-2.5 px-2 text-center"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="assetTableBody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 6. MODAL KERJA & BIAYA OPERASIONAL ==================== -->
+            <section id="page-operasional" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm h-fit">
+                        <h2 class="font-bold text-base text-slate-800 border-b pb-3 mb-4">Catat Modal Kerja / Biaya Ops</h2>
+                        <form id="opsForm" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Jenis Pencatatan</label>
+                                <select id="opsType" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-semibold">
+                                    <option value="MODAL_KERJA">+ Suntikan Modal Barang / Kas</option>
+                                    <option value="OPERASIONAL">- Biaya Operasional / Legalitas</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
+                                <input type="date" id="opsDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Kategori</label>
+                                <input type="text" id="opsCategory" required placeholder="Cth: Transport & Kurir / Packing & Lakban" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Keterangan Detail</label>
+                                <input type="text" id="opsDesc" required placeholder="Cth: Bensin antar paket ke ekspedisi" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Nominal (Rp)</label>
+                                    <input type="number" id="opsAmount" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">PIC</label>
+                                    <select id="opsPic" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                                        <option value="Rekening PT">Rekening PT</option>
+                                        <option value="Rahmat">Rahmat</option>
+                                        <option value="Kak Fahmi">Kak Fahmi</option>
+                                        <option value="Sukardi">Sukardi</option>
+                                        <option value="Operasional">Operasional</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full bg-[#142B3B] hover:bg-[#1D3C52] text-white font-bold py-2.5 rounded-xl text-sm">
+                                Simpan Transaksi
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="lg:col-span-2 bg-white p-6 rounded-xl border border-[#292929]/10 shadow-sm">
+                        <h2 class="font-bold text-base text-slate-800 mb-4">Arus Modal Kerja & Biaya Operasional</h2>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-[#F5F0E5]/70 text-xs uppercase text-[#292929]/60 border-b border-[#292929]/10">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Tanggal</th>
+                                        <th class="py-2.5 px-3">Tipe & Keterangan</th>
+                                        <th class="py-2.5 px-3">PIC</th>
+                                        <th class="py-2.5 px-3 text-right">Nominal</th>
+                                        <th class="py-2.5 px-2 text-center"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="opsTableBody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. KONFIGURASI SUPABASE & AKUN LOGIN TIM
+        // =========================================================================
+        const SUPABASE_URL = 'https://qkmiatapjgowmunasczk.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_q6EXbdjCX5lt0GzEbck61A_66-7Jvo2';
+
+        const APP_USERS = [
+            { username: 'rahmat', password: '123', name: 'Rahmat (Direktur)' },
+            { username: 'fahmi', password: '123', name: 'Kak Fahmi (Operasional)' },
+            { username: 'sukardi', password: '123', name: 'Sukardi (Makassar)' }
+        ];
+
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let state = {
+            assets: [],
+            rawFish: [],
+            packaging: [],
+            products: [],
+            sales: [],
+            expenses: [],
+            cart: [],
+            lastReceiptText: '',
+            lastCustomerPhone: ''
+        };
+
+        const formatRp = (n) => 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+
+        // =========================================================================
+        // 2. SISTEM LOGIN & NAVIGASI
+        // =========================================================================
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const u = document.getElementById('loginUser').value.trim().toLowerCase();
+            const p = document.getElementById('loginPass').value;
+            const found = APP_USERS.find(acc => acc.username === u && acc.password === p);
+
+            if (found) {
+                sessionStorage.setItem('rajaasin_user', JSON.stringify(found));
+                initApp(found);
+            } else {
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        });
+
+        function checkSession() {
+            const saved = sessionStorage.getItem('rajaasin_user');
+            if (saved) initApp(JSON.parse(saved));
+        }
+
+        function logout() {
+            sessionStorage.removeItem('rajaasin_user');
+            location.reload();
+        }
+
+        function initApp(user) {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('activeUserBadge').innerText = user.name;
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('assetDate').value = today;
+            document.getElementById('opsDate').value = today;
+            loadAllData();
+        }
+
+        function switchPage(page) {
+            ['dashboard', 'kasir', 'produksi', 'bahan', 'aset', 'operasional'].forEach(p => {
+                document.getElementById('page-' + p).classList.toggle('hidden', p !== page);
+                const btn = document.getElementById('btn-' + p);
+                btn.className = p === page 
+                    ? 'nav-btn-active px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition flex items-center gap-1.5'
+                    : 'text-[#F5F0E5]/80 hover:bg-[#142B3B] hover:text-[#B78B45] px-3.5 py-2 rounded-lg text-xs whitespace-nowrap transition flex items-center gap-1.5';
+            });
+        }
+
+        // =========================================================================
+        // 3. LOAD & RENDER DATA REAL-TIME DARI SUPABASE
+        // =========================================================================
+        async function loadAllData() {
+            document.getElementById('loadingBar').classList.remove('hidden');
+            const badge = document.getElementById('dbStatusBadge');
+            try {
+                const [resAssets, resRaw, resPack, resProd, resSales, resExp] = await Promise.all([
+                    db.from('rajaasin_assets').select('*').order('purchase_date', { ascending: false }),
+                    db.from('rajaasin_raw_fish').select('*').order('fish_type'),
+                    db.from('rajaasin_packaging').select('*').order('id', { ascending: false }),
+                    db.from('rajaasin_products').select('*').order('sku_name'),
+                    db.from('rajaasin_sales').select('*').order('created_at', { ascending: false }),
+                    db.from('rajaasin_expenses').select('*').order('tx_date', { ascending: false })
+                ]);
+
+                if (resAssets.error) throw resAssets.error;
+
+                state.assets = resAssets.data || [];
+                state.rawFish = resRaw.data || [];
+                state.packaging = resPack.data || [];
+                state.products = resProd.data || [];
+                state.sales = resSales.data || [];
+                state.expenses = resExp.data || [];
+
+                badge.innerText = '● Live Sync';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-700 font-semibold';
+
+                renderAllUI();
+            } catch (err) {
+                console.error(err);
+                badge.innerText = '● Offline / Error';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-rose-950 text-rose-400 border border-rose-700 font-semibold';
+                alert('Gagal memuat data dari Supabase: ' + (err.message || 'Cek koneksi atau SQL tabel.'));
+            } finally {
+                document.getElementById('loadingBar').classList.add('hidden');
+            }
+        }
+
+        async function deleteRow(table, id) {
+            if (!confirm('Yakin ingin menghapus data ini dari database?')) return;
+            await db.from(table).delete().eq('id', id);
+            loadAllData();
+        }
+
+        function renderAllUI() {
+            const period = document.getElementById('periodFilter').value;
+            const now = new Date();
+            const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+            const filteredSales = period === 'THIS_MONTH'
+                ? state.sales.filter(s => (s.created_at || '').startsWith(curYM))
+                : state.sales;
+
+            const filteredExpenses = period === 'THIS_MONTH'
+                ? state.expenses.filter(e => (e.tx_date || '').startsWith(curYM))
+                : state.expenses;
+
+            // 1. Hitung 5 KPI Utama Dashboard
+            const totalAset = state.assets.reduce((a, b) => a + Number(b.total || 0), 0);
+            const totalOmzet = filteredSales.reduce((a, b) => a + Number(b.total_amount || 0), 0);
+            const totalLabaKotor = filteredSales.reduce((a, b) => a + Number(b.total_profit || 0), 0);
+            
+            let modalKerjaMasuk = 0;
+            let totalBiayaOps = 0;
+            filteredExpenses.forEach(e => {
+                if (e.tx_type === 'MODAL_KERJA') modalKerjaMasuk += Number(e.amount || 0);
+                else totalBiayaOps += Number(e.amount || 0);
+            });
+
+            const labaBersihRiil = totalLabaKotor - totalBiayaOps;
+            const saldoKasRiil = (totalOmzet + modalKerjaMasuk) - totalBiayaOps;
+
+            document.getElementById('kpiOmzet').innerText = formatRp(totalOmzet);
+            document.getElementById('kpiTrxCount').innerText = `${filteredSales.length} transaksi`;
+            document.getElementById('kpiGrossProfit').innerText = formatRp(totalLabaKotor);
+            document.getElementById('kpiBiayaOps').innerText = formatRp(totalBiayaOps);
+            document.getElementById('kpiNetProfit').innerText = formatRp(labaBersihRiil);
+            document.getElementById('kpiKas').innerText = formatRp(saldoKasRiil);
+            document.getElementById('kpiAset').innerText = formatRp(totalAset);
+
+            // 2. Render Stok Curah
+            let totalRawGrams = 0;
+            document.getElementById('dashRawStock').innerHTML = state.rawFish.length ? state.rawFish.map(r => {
+                const grams = Number(r.stock_grams || 0);
+                const kg = grams / 1000;
+                const costKg = Number(r.avg_cost_per_kg || 0);
+                totalRawGrams += grams;
+                return `
+                <tr>
+                    <td class="py-2.5 px-3 font-semibold">${r.fish_type}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-[#142B3B]">${kg.toFixed(2)} Kg</td>
+                    <td class="py-2.5 px-3 text-right text-slate-500">${formatRp(costKg)}/kg</td>
+                    <td class="py-2.5 px-3 text-right font-semibold text-slate-700">${formatRp(kg * costKg)}</td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="4" class="py-4 text-center text-xs text-slate-400">Belum ada stok ikan curah</td></tr>`;
+            document.getElementById('totalRawKgBadge').innerText = `${(totalRawGrams / 1000).toFixed(2)} Kg`;
+
+            // 3. Render Stok Kemasan Siap Jual
+            document.getElementById('dashPackStock').innerHTML = state.products.length ? state.products.map(p => `
+                <tr>
+                    <td class="py-2.5 px-3 font-semibold">${p.sku_name}</td>
+                    <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${p.stock_pcs > 5 ? 'bg-emerald-100 text-[#9A7336]' : 'bg-rose-100 text-rose-700'}">${p.stock_pcs} pcs</span></td>
+                    <td class="py-2.5 px-3 text-right text-slate-500">${formatRp(p.hpp_per_pcs)}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-slate-800">${formatRp(p.sell_price)}</td>
+                </tr>
+            `).join('') : `<tr><td colspan="4" class="py-4 text-center text-xs text-slate-400">Penjualan diambil langsung dari stok curah / belum ada SKU repack</td></tr>`;
+
+            // 4. Dropdown Produksi & Kasir
+            document.getElementById('repFishType').innerHTML = state.rawFish.length
+                ? state.rawFish.map(r => `<option value="${r.fish_type}">${r.fish_type} (Stok: ${(r.stock_grams/1000).toFixed(2)} Kg - ${formatRp(r.avg_cost_per_kg)}/kg)</option>`).join('')
+                : `<option value="">-- Input stok ikan curah dulu --</option>`;
+            
+            document.getElementById('repPackSelect').innerHTML = `<option value="0">-- Tanpa Plastik / Sudah Termasuk --</option>` + state.packaging.map(pk => `<option value="${pk.cost_per_pcs}">${pk.item_name} (${formatRp(pk.cost_per_pcs)}/pcs)</option>`).join('');
+            
+            const readyProducts = state.products.filter(p => p.stock_pcs > 0);
+            document.getElementById('saleProductSelect').innerHTML = readyProducts.length
+                ? readyProducts.map(p => `<option value="${p.id}">${p.sku_name} — ${formatRp(p.sell_price)} (Stok: ${p.stock_pcs})</option>`).join('')
+                : `<option value="">-- Lakukan Klasifikasi / Repack dulu untuk menambah SKU --</option>`;
+
+            // 5. Render Master Kemasan
+            document.getElementById('packListContainer').innerHTML = state.packaging.map(pk => `
+                <div class="flex justify-between items-center bg-slate-50 px-3 py-2 rounded-lg border">
+                    <div>
+                        <span class="font-bold text-slate-700">${pk.item_name}</span>
+                        <span class="text-slate-400 ml-1">(${formatRp(pk.total_cost)} / ${pk.total_pcs} pcs)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-extrabold text-emerald-600">${formatRp(pk.cost_per_pcs)}/pcs</span>
+                        <button onclick="deleteRow('rajaasin_packaging', ${pk.id})" class="text-rose-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+            `).join('');
+
+            // 6. Render Tabel Aset
+            document.getElementById('assetTableBody').innerHTML = state.assets.map(a => `
+                <tr>
+                    <td class="py-2.5 px-3 text-xs text-slate-500">${a.purchase_date}</td>
+                    <td class="py-2.5 px-3 font-semibold">${a.name}</td>
+                    <td class="py-2.5 px-3 text-center">${a.qty}</td>
+                    <td class="py-2.5 px-3 text-right">${formatRp(a.price)}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-slate-800">${formatRp(a.total)}</td>
+                    <td class="py-2.5 px-2 text-center"><button onclick="deleteRow('rajaasin_assets', ${a.id})" class="text-rose-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>
+            `).join('');
+
+            // 7. Render Tabel Operasional
+            document.getElementById('opsTableBody').innerHTML = state.expenses.map(e => {
+                const isIn = e.tx_type === 'MODAL_KERJA';
+                return `
+                <tr>
+                    <td class="py-2.5 px-3 text-xs text-slate-500">${e.tx_date}</td>
+                    <td class="py-2.5 px-3">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded ${isIn ? 'bg-emerald-100 text-[#9A7336]' : 'bg-rose-100 text-rose-700'}">${e.category}</span>
+                        <div class="font-semibold text-slate-800 mt-0.5">${e.description}</div>
+                    </td>
+                    <td class="py-2.5 px-3 text-xs font-semibold text-slate-600">${e.pic || '-'}</td>
+                    <td class="py-2.5 px-3 text-right font-bold ${isIn ? 'text-emerald-600' : 'text-rose-600'}">${isIn ? '+' : '-'}${formatRp(e.amount)}</td>
+                    <td class="py-2.5 px-2 text-center"><button onclick="deleteRow('rajaasin_expenses', ${e.id})" class="text-rose-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>`;
+            }).join('');
+
+            // 8. Render Riwayat Penjualan
+            document.getElementById('salesHistoryBody').innerHTML = state.sales.map(s => {
+                const itemsList = (s.items || []).map(i => `${i.sku_name} (${i.qty}x)`).join(', ');
+                return `
+                <tr>
+                    <td class="py-2.5 px-3">
+                        <div class="font-bold text-[#142B3B] text-xs">${s.invoice_no}</div>
+                        <div class="text-[11px] text-slate-400">${(s.created_at || '').split('T')[0]}</div>
+                    </td>
+                    <td class="py-2.5 px-3">
+                        <div class="font-semibold text-slate-800">${s.customer_name}</div>
+                        <div class="text-xs text-slate-500">${s.customer_phone || '-'}</div>
+                    </td>
+                    <td class="py-2.5 px-3 text-xs text-slate-600">${itemsList}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-slate-800">${formatRp(s.total_amount)}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-emerald-600">${formatRp(s.total_profit)}</td>
+                    <td class="py-2.5 px-2 text-center space-x-1">
+                        <button onclick='viewOldReceipt(${JSON.stringify(s).replace(/'/g, "&apos;")})' class="text-[#B78B45] hover:text-sky-800" title="Lihat Nota"><i class="fa-solid fa-receipt"></i></button>
+                        <button onclick="deleteRow('rajaasin_sales', ${s.id})" class="text-rose-400 hover:text-rose-600" title="Hapus"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            calcRepackPreview();
+        }
+
+        // =========================================================================
+        // 4. LOGIKA FORM INPUT (BAHAN, KEMASAN, REPACK, ASET, OPS, KASIR)
+        // =========================================================================
+        function previewPackUnit() {
+            const cost = Number(document.getElementById('packTotalCost').value || 0);
+            const pcs = Number(document.getElementById('packTotalPcs').value || 1);
+            document.getElementById('packUnitPreview').innerText = `${formatRp(cost / Math.max(1, pcs))} / pcs`;
+        }
+
+        document.getElementById('rawFishForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const type = document.getElementById('rawType').value.trim();
+            const kg = Number(document.getElementById('rawKg').value);
+            const priceKg = Number(document.getElementById('rawPriceKg').value);
+            const addGrams = Math.round(kg * 1000);
+
+            const existing = state.rawFish.find(r => r.fish_type.toLowerCase() === type.toLowerCase());
+            if (existing) {
+                const newGrams = Number(existing.stock_grams) + addGrams;
+                const oldVal = (Number(existing.stock_grams) / 1000) * Number(existing.avg_cost_per_kg);
+                const newVal = kg * priceKg;
+                const avgCost = Math.round((oldVal + newVal) / (newGrams / 1000));
+                await db.from('rajaasin_raw_fish').update({ stock_grams: newGrams, avg_cost_per_kg: avgCost }).eq('id', existing.id);
+            } else {
+                await db.from('rajaasin_raw_fish').insert([{ fish_type: type, stock_grams: addGrams, avg_cost_per_kg: priceKg }]);
+            }
+            this.reset();
+            loadAllData();
+        });
+
+        document.getElementById('packForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const name = document.getElementById('packName').value.trim();
+            const totalCost = Number(document.getElementById('packTotalCost').value);
+            const totalPcs = Number(document.getElementById('packTotalPcs').value);
+            const costPerPcs = Math.round(totalCost / Math.max(1, totalPcs));
+
+            await db.from('rajaasin_packaging').insert([{ item_name: name, total_cost: totalCost, total_pcs: totalPcs, cost_per_pcs: costPerPcs }]);
+            this.reset();
+            loadAllData();
+        });
+
+        function calcRepackPreview() {
+            const fishType = document.getElementById('repFishType').value;
+            const fishObj = state.rawFish.find(r => r.fish_type === fishType);
+            const costPerKg = fishObj ? Number(fishObj.avg_cost_per_kg) : 0;
+
+            const weight = Number(document.getElementById('repWeight').value || 0);
+            const qty = Number(document.getElementById('repQty').value || 0);
+            const packCost = Number(document.getElementById('repPackSelect').value || 0);
+            const extraCost = Number(document.getElementById('repExtraCost').value || 0);
+            const sellPrice = Number(document.getElementById('repSellPrice').value || 0);
+
+            const totalKg = (weight * qty) / 1000;
+            const fishCostPcs = (weight / 1000) * costPerKg;
+            const totalPackPcs = packCost + extraCost;
+            const totalHpp = Math.round(fishCostPcs + totalPackPcs);
+            const profitPcs = sellPrice - totalHpp;
+            const margin = sellPrice > 0 ? ((profitPcs / sellPrice) * 100).toFixed(1) : 0;
+
+            document.getElementById('prevTotalKg').innerText = `${totalKg.toFixed(2)} Kg`;
+            document.getElementById('prevFishCost').innerText = formatRp(fishCostPcs);
+            document.getElementById('prevPackCost').innerText = formatRp(totalPackPcs);
+            document.getElementById('prevTotalHpp').innerText = formatRp(totalHpp);
+            document.getElementById('prevProfitPcs').innerText = formatRp(profitPcs);
+            document.getElementById('prevMarginPct').innerText = `Margin: ${margin}%`;
+        }
+
+        document.getElementById('repackForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const fishType = document.getElementById('repFishType').value;
+            const fishObj = state.rawFish.find(r => r.fish_type === fishType);
+            if (!fishObj) return alert('Pilih jenis ikan terlebih dahulu.');
+
+            const weight = Number(document.getElementById('repWeight').value);
+            const qty = Number(document.getElementById('repQty').value);
+            const needGrams = weight * qty;
+            if (needGrams > Number(fishObj.stock_grams)) return alert('Stok ikan curah tidak mencukupi!');
+
+            const packCost = Number(document.getElementById('repPackSelect').value || 0);
+            const extraCost = Number(document.getElementById('repExtraCost').value || 0);
+            const sellPrice = Number(document.getElementById('repSellPrice').value);
+            const hppPerPcs = Math.round(((weight / 1000) * Number(fishObj.avg_cost_per_kg)) + packCost + extraCost);
+            const skuName = `${fishType} (${weight}gr)`;
+
+            await db.from('rajaasin_raw_fish').update({ stock_grams: Number(fishObj.stock_grams) - needGrams }).eq('id', fishObj.id);
+
+            const existingSku = state.products.find(p => p.sku_name === skuName);
+            if (existingSku) {
+                await db.from('rajaasin_products').update({
+                    stock_pcs: Number(existingSku.stock_pcs) + qty,
+                    hpp_per_pcs: hppPerPcs,
+                    sell_price: sellPrice
+                }).eq('id', existingSku.id);
+            } else {
+                await db.from('rajaasin_products').insert([{
+                    sku_name: skuName,
+                    fish_type: fishType,
+                    weight_grams: weight,
+                    stock_pcs: qty,
+                    hpp_per_pcs: hppPerPcs,
+                    sell_price: sellPrice
+                }]);
+            }
+            loadAllData();
+            alert('Berhasil menyimpan hasil klasifikasi & memperbarui stok!');
+        });
+
+        document.getElementById('assetForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const name = document.getElementById('assetName').value.trim();
+            const qty = Number(document.getElementById('assetQty').value);
+            const price = Number(document.getElementById('assetPrice').value);
+            const purchase_date = document.getElementById('assetDate').value;
+            await db.from('rajaasin_assets').insert([{ name, qty, price, total: qty * price, purchase_date }]);
+            this.reset();
+            loadAllData();
+        });
+
+        document.getElementById('opsForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const tx_type = document.getElementById('opsType').value;
+            const tx_date = document.getElementById('opsDate').value;
+            const category = document.getElementById('opsCategory').value.trim();
+            const description = document.getElementById('opsDesc').value.trim();
+            const amount = Number(document.getElementById('opsAmount').value);
+            const pic = document.getElementById('opsPic').value;
+            await db.from('rajaasin_expenses').insert([{ tx_type, tx_date, category, description, amount, pic }]);
+            this.reset();
+            loadAllData();
+        });
+
+        // =========================================================================
+        // 5. KASIR, NOTA DIGITAL & WHATSAPP
+        // =========================================================================
+        function addToCart() {
+            const prodId = Number(document.getElementById('saleProductSelect').value);
+            const qty = Number(document.getElementById('saleQty').value || 1);
+            const prod = state.products.find(p => p.id === prodId);
+            if (!prod) return alert('Pilih produk yang tersedia.');
+            if (qty > prod.stock_pcs) return alert('Jumlah melebihi stok tersedia.');
+
+            const existing = state.cart.find(c => c.id === prod.id);
+            if (existing) {
+                existing.qty += qty;
+            } else {
+                state.cart.push({
+                    id: prod.id,
+                    sku_name: prod.sku_name,
+                    weight_grams: prod.weight_grams,
+                    qty: qty,
+                    hpp_per_pcs: prod.hpp_per_pcs,
+                    sell_price: prod.sell_price
+                });
+            }
+            renderCart();
+        }
+
+        function removeFromCart(idx) {
+            state.cart.splice(idx, 1);
+            renderCart();
+        }
+
+        function renderCart() {
+            const tbody = document.getElementById('cartBody');
+            if (!state.cart.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Belum ada item dipilih.</td></tr>`;
+                document.getElementById('cartTotalDisplay').innerText = 'Rp 0';
+                return;
+            }
+            let total = 0;
+            tbody.innerHTML = state.cart.map((c, idx) => {
+                const sub = c.qty * c.sell_price;
+                total += sub;
+                return `
+                <tr>
+                    <td class="py-2.5 px-3 font-semibold">${c.sku_name}</td>
+                    <td class="py-2.5 px-3 text-center">${c.qty}</td>
+                    <td class="py-2.5 px-3 text-right">${formatRp(c.sell_price)}</td>
+                    <td class="py-2.5 px-3 text-right font-bold">${formatRp(sub)}</td>
+                    <td class="py-2.5 px-2 text-center"><button onclick="removeFromCart(${idx})" class="text-rose-500"><i class="fa-solid fa-xmark"></i></button></td>
+                </tr>`;
+            }).join('');
+            document.getElementById('cartTotalDisplay').innerText = formatRp(total);
+        }
+
+        async function submitSale() {
+            const custName = document.getElementById('custName').value.trim();
+            const custPhone = document.getElementById('custPhone').value.trim();
+            if (!custName) return alert('Isi nama customer terlebih dahulu.');
+            if (!state.cart.length) return alert('Keranjang penjualan masih kosong.');
+
+            const invNo = `INV-RA-${String(state.sales.length + 1).padStart(3, '0')}`;
+            let totalAmount = 0;
+            let totalHpp = 0;
+
+            for (const item of state.cart) {
+                totalAmount += item.qty * item.sell_price;
+                totalHpp += item.qty * item.hpp_per_pcs;
+                const prod = state.products.find(p => p.id === item.id);
+                if (prod) {
+                    await db.from('rajaasin_products').update({ stock_pcs: Math.max(0, prod.stock_pcs - item.qty) }).eq('id', prod.id);
+                }
+            }
+
+            const totalProfit = totalAmount - totalHpp;
+            const saleRecord = {
+                invoice_no: invNo,
+                customer_name: custName,
+                customer_phone: custPhone,
+                items: state.cart,
+                total_amount: totalAmount,
+                total_hpp: totalHpp,
+                total_profit: totalProfit
+            };
+
+            await db.from('rajaasin_sales').insert([saleRecord]);
+            viewOldReceipt(saleRecord);
+
+            state.cart = [];
+            document.getElementById('custName').value = '';
+            document.getElementById('custPhone').value = '';
+            renderCart();
+            loadAllData();
+        }
+
+        function viewOldReceipt(sale) {
+            const lines = (sale.items || []).map(i => `• ${i.sku_name} x${i.qty} = ${formatRp(i.qty * i.sell_price)}`).join('\n');
+            const text = `*NOTA PEMBAYARAN RAJAASIN*\nPT Takabonerate Samudra Indonesia\n--------------------------------\nNo. Nota : ${sale.invoice_no}\nCustomer : ${sale.customer_name}\n--------------------------------\n${lines}\n--------------------------------\n*TOTAL : ${formatRp(sale.total_amount)}*\n--------------------------------\nTerima kasih telah berbelanja di RAJAASIN!`;
+            state.lastReceiptText = text;
+            state.lastCustomerPhone = (sale.customer_phone || '').replace(/[^0-9]/g, '');
+            document.getElementById('receiptBox').innerText = text;
+            document.getElementById('receiptActions').classList.remove('hidden');
+        }
+
+        function copyReceipt() {
+            navigator.clipboard.writeText(state.lastReceiptText);
+            alert('Nota berhasil disalin ke clipboard!');
+        }
+
+        function shareWhatsApp() {
+            const phone = state.lastCustomerPhone.startsWith('0') ? '62' + state.lastCustomerPhone.slice(1) : state.lastCustomerPhone;
+            const url = `https://wa.me/${phone}?text=${encodeURIComponent(state.lastReceiptText)}`;
+            window.open(url, '_blank');
+        }
+
+        // =========================================================================
+        // 6. EXPORT LAPORAN EXCEL (.XLSX)
+        // =========================================================================
+        function exportAllToExcel() {
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.sales), 'Penjualan');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.rawFish), 'Stok_Ikan_Curah');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.products), 'Stok_Kemasan');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.expenses), 'Operasional_Modal');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.assets), 'Aset_Tetap');
+            XLSX.writeFile(wb, `Laporan_RAJAASIN_${new Date().toISOString().split('T')[0]}.xlsx`);
+        }
+
+        checkSession();
+    </script>
+</body>
+</html>
